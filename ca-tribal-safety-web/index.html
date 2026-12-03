@@ -43,6 +43,7 @@
   <button data-tab="alerts">Alerts</button>
   <button data-tab="sanctions">Laws &amp; programs</button>
   <button data-tab="actors">Agencies, tribes &amp; links</button>
+  <button data-tab="tribes">Tribes (US)</button>
   <button data-tab="trade">Crime data</button>
   <button data-tab="methods">Key concepts</button>
   <button data-tab="archive">Archived links</button>
@@ -59,6 +60,7 @@
           <span><i class="lg dia"></i>Tribal police department</span>
           <span><i class="lg art"></i>Tribe / office (your data)</span>
           <span><i class="lg terra"></i>Reservation, rancheria or trust land (Census)</span>
+          <span><i class="lg terra-us"></i>US tribal lands (switch on in the layer box)</span>
           <span><i class="lg inc"></i>Incident you added</span>
           <span><i class="lg nws"></i>News at a named place</span>
           <span><i class="lg ctr"></i>News naming only California</span>
@@ -124,6 +126,17 @@
     <div class="twocol wide-right">
       <div class="scroll"><table class="tbl" id="a-table"></table></div>
       <div class="card" id="a-detail"><p class="muted">Pick an agency, tribe, program or place to see its links, sources and news.</p></div>
+    </div>
+  </section>
+
+  <section id="tribes" class="panel-sec" hidden>
+    <div class="card">
+      <div class="row" style="margin:0"><h3 style="margin:0">Federally recognized tribes</h3>
+        <label>State <select id="tb-st"><option value="">all</option></select></label>
+        <label class="small"><input type="checkbox" id="tb-ca"> California (incl. lands in CA)</label>
+        <label>Land <select id="tb-land"><option value="">any</option><option value="y">with mapped land</option><option value="n">no mapped land</option></select></label></div>
+      <p class="small muted" id="tb-note"></p>
+      <div class="scroll"><table class="tbl" id="tb-table"></table></div>
     </div>
   </section>
 

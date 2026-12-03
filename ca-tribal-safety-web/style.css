@@ -134,3 +134,4 @@ svg text{fill:var(--mu);font-size:11px}
   header.top{flex-direction:column;align-items:flex-start;gap:6px}
   header.top .updated{text-align:left}
 }
+.lg.terra-us{background:#d9a35b;opacity:.5;border:1px solid #8a4b0f}

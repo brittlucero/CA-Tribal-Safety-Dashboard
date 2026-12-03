@@ -296,7 +296,7 @@
       ['Laws & policy news', N.filter((x) => x.a.includes('sequestri')).length, `${N.filter((x) => x.n.includes('tpp') || x.m.includes('Tribal Police Program')).length} about the Tribal Police Program`],
       ['Official notices', sn.length, 'flagged, in the period', sn.length ? 'al' : ''],
       ['Laws & milestones', D.laws.length, `${next.length} deadlines ahead · next ${next.length ? next.sort((a, b) => String(a.date).localeCompare(String(b.date)))[0].date : '—'}`],
-      ['Tribal lands mapped', D.terre.length, `${D.actors.filter((a) => a.kind === 'Tribe').length} tribes · ${D.actors.filter((a) => /agency/i.test(a.kind)).length} agencies tracked`],
+      ['Tribal lands mapped', D.terre.length, `in California · ${(D.terre_us || []).length} US-wide · ${(D.tribu || []).length} recognized tribes`],
     ];
     $('#kpis').innerHTML = k.map(([l, v, n, c]) => `<div class="kpi ${c || ''}"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="n">${esc(n)}</div></div>`).join('');
   }
@@ -368,8 +368,8 @@
     if (window.SG_BASEMAP && window.SG_BASEMAP.features) {
       L.geoJSON(window.SG_BASEMAP, { style: () => ({ color: '#6b5b4b', weight: 0.8, opacity: 0.6, fillOpacity: 0 }), interactive: false }).addTo(map);
     }
-    const names = { terre: 'Tribal lands (Census)', sites: 'Places (your data)', inc: 'Incidents (yours)', news: 'News by place', ctr: 'News naming only California' };
-    for (const k in names) layers[k] = L.layerGroup().addTo(map);
+    const names = { terre: 'Tribal lands in California (Census)', us: 'US tribal lands (Census)', sites: 'Places (your data)', inc: 'Incidents (yours)', news: 'News by place', ctr: 'News naming only California' };
+    for (const k in names) { layers[k] = L.layerGroup(); if (k !== 'us') layers[k].addTo(map); }      // US lands start switched off
     // right-click on the map: add a place or an incident at that point
     map.on('contextmenu', (ev) => {
       const pre = esc(JSON.stringify({ lat: +ev.latlng.lat.toFixed(4), lon: +ev.latlng.lng.toFixed(4) }));
@@ -380,15 +380,35 @@
     if (window.SG_TERRE && window.SG_TERRE.features) {
       L.geoJSON(window.SG_TERRE, {
         style: (f) => ({ color: '#8a4b0f', weight: 1, fillColor: f.properties.tipo === 'Off-reservation trust land' ? '#d9a35b' : '#c2702a', fillOpacity: 0.35 }),
-        onEachFeature: (f, lyr) => lyr.bindTooltip(f.properties.name).bindPopup(() => terraPopup(f.properties), { maxWidth: 400 }),
+        onEachFeature: (f, lyr) => { LAND_LYR[f.properties.geoid] = lyr; lyr.bindTooltip(f.properties.name).bindPopup(() => terraPopup(f.properties), { maxWidth: 400 }); },
       }).addTo(layers.terre);
+    }
+    if (window.SG_TERRE_US && window.SG_TERRE_US.features) {
+      L.geoJSON(window.SG_TERRE_US, {
+        style: () => ({ color: '#8a4b0f', weight: 0.8, fillColor: '#d9a35b', fillOpacity: 0.3 }),
+        onEachFeature: (f, lyr) => { const p = TUS[f.properties.geoid] || {}; LAND_LYR[f.properties.geoid] = lyr; lyr.bindTooltip(p.name || '').bindPopup(() => terraPopup(p), { maxWidth: 400 }); },
+      }).addTo(layers.us);
     }
   }
   const PREC = { 'exact': 0, 'approx ±10 km': 10000, 'approx ±25 km': 25000, 'area ±75 km': 75000 };
   const newsLine = (x) => `<div class="pop-item">${esc(x.q.slice(0, 10))} ${link(x.u, x.t)} <span class="muted">${esc(x.s)}</span><div class="pn-actions">${arcSlot(x.id)}</div></div>`;
+  // nationwide tribal lands (Census) and the BIA list of tribes, linked by name
+  const TUS = Object.fromEntries((D.terre_us || []).map((t) => [t.geoid, t]));
+  const LAND_LYR = {};
+  const TRIBES_BY_LAND = {};
+  (D.tribu || []).forEach((t) => t.terre.forEach((g) => (TRIBES_BY_LAND[g] = TRIBES_BY_LAND[g] || []).push(t.n)));
+  function zoomLand(g) {
+    showTab('map');
+    if (!map) return;
+    const t = TUS[g] || {};
+    if (!(t.stati || []).includes('CA') && !map.hasLayer(layers.us)) map.addLayer(layers.us);
+    setTimeout(() => { const l = LAND_LYR[g]; if (l) { map.fitBounds(l.getBounds(), { maxZoom: 11 }); l.openPopup(); } else if (t.lat != null) map.setView([t.lat, t.lon], 10); }, 120);
+  }
   function terraPopup(p) {
     const N = newsScope({ noDate: true }).filter((x) => x.l.includes(p.name)).slice(0, 12);
-    return `<h4>${esc(p.name)}</h4><div class="muted">${esc(p.tipo)} · ${esc(p.km2)} km² land · Census GEOID ${esc(p.geoid)}</div>
+    const tr = TRIBES_BY_LAND[p.geoid] || [];
+    return `<h4>${esc(p.name)}</h4><div class="muted">${esc(p.tipo)}${(p.stati || []).length ? ' · ' + esc(p.stati.join(', ')) : ''} · ${esc(p.km2)} km² land · Census GEOID ${esc(p.geoid)}</div>
+      ${tr.length ? `<div><b>Tribe${tr.length > 1 ? 's' : ''} (BIA list, matched by name):</b> ${tr.map(esc).join('; ')}</div>` : ''}
       <div class="small">Boundary: U.S. Census Bureau TIGERweb (statistical boundary, not a legal determination).</div>
       ${N.length ? '<div><b>News naming it (any date):</b>' + N.map(newsLine).join('') + '</div>' : '<div class="small muted">No collected news names it yet.</div>'}`;
   }
@@ -407,7 +427,7 @@
   function renderMap() {
     renderTimeline($('#tl-map'));
     if (!map) return;
-    Object.values(layers).forEach((l) => l.clearLayers());
+    Object.entries(layers).forEach(([k, l]) => { if (k !== 'terre' && k !== 'us') l.clearLayers(); });      // tribal lands are drawn once in initMap
     const sideRows = [];
     D.sites.filter((s) => s.lat != null && qOk(s.name, s.owner, s.note, s.kind)).forEach((s) => {
       const pd = /police|sheriff/i.test(s.kind);
@@ -562,6 +582,23 @@
     wireItems($('#a-detail'));
   }
 
+  // ------------------------------------------------------------ TRIBES (BIA list of federally recognized tribes + Census lands)
+  ['#tb-st', '#tb-ca', '#tb-land'].forEach((id) => { $(id).onchange = renderTribes; });
+  const inCA = (t) => t.st === 'CA' || t.terre.some((g) => ((TUS[g] || {}).stati || []).includes('CA'));
+  function renderTribes() {
+    const T = D.tribu || [], F = D.tribu_fonte || {};
+    const st0 = $('#tb-st').value;
+    $('#tb-st').innerHTML = '<option value="">all</option>' + [...new Set(T.map((t) => t.st).filter(Boolean))].sort().map((x) => `<option ${x === st0 ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    const st = $('#tb-st').value, ca = $('#tb-ca').checked, land = $('#tb-land').value;
+    const R = T.filter((t) => (!st || t.st === st) && (!ca || inCA(t)) && (!land || (land === 'y') === !!t.terre.length) && qOk(t.n, (t.prev || []).join(' '), t.terre.map((g) => (TUS[g] || {}).name).join(' ')));
+    $('#tb-note').innerHTML = `${T.length} tribes on the ${link(F.fonte, 'BIA list published ' + (F.data || ''))} (Federal Register) · ${T.filter((t) => t.terre.length).length} linked to a Census land area by name: check before relying on a link · ` +
+      `many tribes have no reservation or trust land, and Census boundaries are statistical, not legal. Showing <b>${R.length}</b>. Click a land to see it on the map.`;
+    $('#tb-table').innerHTML = '<thead><tr><th>Tribe (official name)</th><th>State</th><th>Region</th><th>Mapped land (Census)</th></tr></thead><tbody>' +
+      R.map((t) => `<tr><td>${esc(t.n)}${(t.prev || []).length ? `<div class="small muted">previously: ${esc(t.prev.join('; '))}</div>` : ''}</td><td>${esc(t.st || '—')}</td><td class="small">${esc(t.reg)}</td>
+        <td class="small">${t.terre.map((g) => `<a href="#" data-zoom="${esc(g)}">${esc((TUS[g] || {}).name || g)}</a>`).join('<br>') || '<span class="muted">none mapped</span>'}</td></tr>`).join('') + '</tbody>';
+    $('#tb-table').querySelectorAll('[data-zoom]').forEach((a) => a.onclick = (e) => { e.preventDefault(); zoomLand(a.dataset.zoom); });
+  }
+
   // ------------------------------------------------------------ CRIME DATA (figures + data sources)
   function renderTrade() {
     const S = D.stats.filter((r) => qOk(r.metric, r.note, r.geography));
@@ -686,7 +723,8 @@
     const li = [];
     li.push(n ? `News: ${n.nuove} new items (looking back ${n.giorni} days) from ${Object.keys(n.fonti || {}).length - (n.fonti_ko || []).length} of ${Object.keys(n.fonti || {}).length} sources; ${n.totale} collected in total.${(n.fonti_ko || []).length ? ' Unreachable: ' + n.fonti_ko.join(', ') + '.' : ''}` : 'News: not run in the last collection.');
     li.push(s ? `Official notices: ${s.nuove} new, ${s.pertinenti} flagged (tribal / Native words or a watch-list name).` : 'Official notices: not run in the last collection.');
-    li.push(o ? `Census boundaries: ${o.contee} counties, ${o.terre} tribal lands.` : 'Census boundaries: not refreshed in the last collection (they are refreshed every 180 days).');
+    li.push(o ? `Census boundaries: ${o.contee} counties, ${o.terre} tribal lands in California, ${o.terre_us || 0} US-wide.` : 'Census boundaries: not refreshed in the last collection (they are refreshed every 180 days).');
+    li.push(g.tribu ? `BIA list of tribes: ${g.tribu.tribu} tribes (published ${g.tribu.data}).` : `BIA list of tribes: not refreshed in the last collection (checked every 30 days; current list published ${(D.tribu_fonte || {}).data || '—'}).`);
     const status = { 'fatto': 'done', 'in corso': 'running', 'errore': 'error' }[g.stato] || g.stato || '—';
     $('#r-run').innerHTML = `<h3>Last collection run</h3><p>Status: <b>${esc(status)}</b> · started ${esc(g.inizio || '—')} · finished ${esc(g.fine || '—')} (UTC)</p>
       ${g.errore ? `<p class="pos">Error: ${esc(g.errore)}</p>` : ''}<ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -735,7 +773,7 @@
 
   // ------------------------------------------------------------ render loop
   function renderTab() {
-    ({ map: renderMap, news: renderNews, alerts: renderAlerts, actors: renderActors, trade: renderTrade, sanctions: renderSanctions, archive: renderArchive, methods: renderMethods, run: renderRun })[st.tab]();
+    ({ map: renderMap, news: renderNews, alerts: renderAlerts, actors: renderActors, tribes: renderTribes, trade: renderTrade, sanctions: renderSanctions, archive: renderArchive, methods: renderMethods, run: renderRun })[st.tab]();
   }
   function renderAll() { renderCountryChips(); renderKpis(); renderTab(); }
   initMap();
