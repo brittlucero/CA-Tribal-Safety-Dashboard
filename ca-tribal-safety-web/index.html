@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CA Tribal Safety — snapshot, 2 December 2026</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>CA Tribal Safety <span class="muted">· snapshot, 2 December 2026</span></h1>
+    <p class="sub">California's Tribal Police Program (AB 134 → AB 31), missing and murdered Indigenous people (MMIP), tribal-land crime and jurisdiction, and the state and federal laws, programs and data behind them. Public sources only. News is sorted by keywords: nothing here is verified.</p>
+  </div>
+  <div class="updated" id="updated"></div>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="filters">
+  <div class="chips" id="f-countries" aria-label="Area"></div>
+  <label>Period
+    <select id="f-preset">
+      <option value="1">today</option>
+      <option value="7">last 7 days</option>
+      <option value="30" selected>last 30 days</option>
+      <option value="90">last 90 days</option>
+      <option value="365">last year</option>
+      <option value="0">all</option>
+      <option value="custom">custom dates</option>
+    </select>
+  </label>
+  <label>From <input type="date" id="f-from"></label>
+  <label>To <input type="date" id="f-to"></label>
+  <input id="f-q" type="search" placeholder="Search: tribe, place, agency, bill…" aria-label="Search">
+</div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="map" class="on">Map</button>
+  <button data-tab="news">News</button>
+  <button data-tab="alerts">Alerts</button>
+  <button data-tab="sanctions">Laws &amp; programs</button>
+  <button data-tab="actors">Agencies, tribes &amp; links</button>
+  <button data-tab="trade">Crime data</button>
+  <button data-tab="methods">Key concepts</button>
+  <button data-tab="archive">Archived links</button>
+  <button data-tab="run">Collection</button>
+</nav>
+
+<main>
+  <section id="map" class="panel-sec">
+    <div class="mapgrid">
+      <div class="mapcol">
+        <div id="mapbox"></div>
+        <div class="timeline card" id="tl-map"></div>
+        <div class="legend">
+          <span><i class="lg dia"></i>Tribal police department</span>
+          <span><i class="lg art"></i>Tribe / office (your data)</span>
+          <span><i class="lg terra"></i>Reservation, rancheria or trust land (Census)</span>
+          <span><i class="lg inc"></i>Incident you added</span>
+          <span><i class="lg nws"></i>News at a named place</span>
+          <span><i class="lg ctr"></i>News naming only California</span>
+        </div>
+      </div>
+      <aside class="side mapside">
+        <div class="addbar"><button class="pn-arc" data-add="sites">+ Place</button><button class="pn-arc" data-add="incidents">+ Incident</button><span class="small muted">or right-click the map</span></div>
+        <h3>On the map</h3>
+        <p class="muted small" id="map-count"></p>
+        <ul class="list" id="map-list"></ul>
+      </aside>
+    </div>
+  </section>
+
+  <section id="news" class="panel-sec" hidden>
+    <div class="timeline card" id="tl-news"></div>
+    <div class="twocol">
+      <aside class="side">
+        <h3>Topic</h3><div class="chips" id="n-themes"></div>
+        <h3>Alert</h3><div class="chips" id="n-alerts"></div>
+        <h3>Language</h3><div class="chips" id="n-langs"></div>
+        <h3>Source type</h3><div class="chips" id="n-via"></div>
+        <h3>Web archive</h3><div class="chips" id="n-arch"></div>
+        <label class="small"><input type="checkbox" id="n-dup"> show duplicate headlines</label>
+      </aside>
+      <div>
+        <p class="muted small" id="n-count"></p>
+        <div id="n-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="alerts" class="panel-sec" hidden>
+    <div class="card"><div class="row" style="margin:0"><h3 style="margin:0">Custom alerts</h3><button class="pn-arc" data-add="alerts">+ New alert</button></div>
+      <p class="small muted">Your own alerts: they fire on any news whose headline or summary contains the words you choose. They apply at once to everything already collected.</p>
+      <div id="al-custom"></div></div>
+    <div class="grid2" id="al-grid"></div>
+  </section>
+
+  <section id="sanctions" class="panel-sec" hidden>
+    <div class="grid2">
+      <div class="card"><h3>Coming up</h3><p class="small muted">Statutory deadlines and planned dates still ahead. A deadline is not evidence that a report or step will happen on time.</p><div id="lw-next"></div></div>
+      <div class="card"><h3>Collected official notices</h3>
+        <p class="small muted">CA Attorney General, CA DOJ, Governor, US DOJ and Federal Register feeds. Flagged when they use tribal / Native words or a watch-list name.</p>
+        <label class="small"><input type="checkbox" id="s-all"> also show notices that are not flagged</label>
+        <div class="scroll short"><table class="tbl" id="s-new"></table></div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin:0"><h3 style="margin:0">Laws, programs and milestones</h3>
+        <label>Level <select id="lw-level"><option value="">all</option></select></label>
+        <button class="pn-arc" data-add="laws">+ Add a law or milestone</button></div>
+      <p class="small muted">Dated timeline from public sources (research cutoff 13 Oct 2026, updated 2 Dec 2026). "Chaptered", "in effect", "operative" and "funded" are different legal facts.</p>
+      <div class="scroll"><table class="tbl" id="lw-table"></table></div>
+    </div>
+  </section>
+
+  <section id="actors" class="panel-sec" hidden>
+    <div class="row">
+      <label>Type <select id="a-kind"><option value="">all</option></select></label>
+      <button class="pn-arc" data-add="actors">+ Add agency, tribe or program</button>
+      <button class="pn-arc" data-add="links">+ Add a link</button>
+    </div>
+    <div class="twocol wide-right">
+      <div class="scroll"><table class="tbl" id="a-table"></table></div>
+      <div class="card" id="a-detail"><p class="muted">Pick an agency, tribe, program or place to see its links, sources and news.</p></div>
+    </div>
+  </section>
+
+  <section id="trade" class="panel-sec" hidden>
+    <div class="card"><div class="row" style="margin:0"><h3 style="margin:0">Key figures</h3><button class="pn-arc" data-add="stats">+ Add a figure</button></div>
+      <p class="small muted">Each figure keeps its source, period and caveat. Figures from different sources use different definitions: do not add them up or compare them as rates.</p>
+      <div class="scroll"><table class="tbl" id="d-stats"></table></div></div>
+    <div class="card"><h3>Where the data lives</h3>
+      <p class="small muted">Public datasets and pages to check for crime statistics, missing-person records and program reports.</p>
+      <div class="scroll"><table class="tbl" id="d-src"></table></div></div>
+    <div class="card"><h3>News about data, reports and statistics</h3><div id="d-news"></div></div>
+  </section>
+
+  <section id="methods" class="panel-sec" hidden>
+    <div class="row"><p class="muted" style="margin:0">Background to read the news correctly: what each law or system does, and what to watch for.</p><button class="pn-arc" data-add="methods">+ Add a concept</button></div>
+    <div class="cards" id="m-cards"></div>
+  </section>
+
+  <section id="archive" class="panel-sec" hidden>
+    <div class="card">
+      <h3>Archived links</h3>
+      <p class="small muted" id="ar-status"></p>
+      <p class="small">Every <b>🗄 Archive</b> button asks the <b>Wayback Machine</b> (Internet Archive) to save the page, automatically. For Google News items the Wayback Machine follows the redirect, so the copy and the real article address are found by themselves; if it stays on Google, you are asked to paste the article link. <b>archive.today</b> and <b>Ghostarchive</b> need a human check (CAPTCHA): the buttons open them ready to go, then paste the copy's address here.</p>
+      <div class="row"><input id="ar-new" type="url" placeholder="Archive any link: paste a web address…" style="min-width:min(420px,100%)"><button id="ar-go">🗄 Archive this link</button></div>
+      <div class="row"><label>Show <select id="ar-filter"><option value="">all</option><option value="fatto">archived on Wayback</option><option value="in corso">in progress</option><option value="serve link">needs the article link</option><option value="errore">errors</option></select></label></div>
+      <div class="scroll"><table class="tbl" id="ar-table"></table></div>
+    </div>
+  </section>
+
+  <section id="run" class="panel-sec" hidden>
+    <div class="card"><h3>Run a collection now</h3>
+      <div class="row"><label>Look back <input type="number" id="r-days" value="7" min="1" max="120" style="width:70px"> days</label><button id="r-go" class="pn-arc">▶ Collect now</button><span class="small" id="r-state"></span></div>
+      <pre class="small muted" id="r-log" hidden></pre></div>
+    <div class="card"><div class="row" style="margin:0"><h3 style="margin:0">Sources</h3><button class="pn-arc" id="src-add">+ Add a source</button></div>
+      <p class="small muted">The list in <code>config/fonti.txt</code>. Switching a source off keeps it in the file (as "#OFF"). Changes apply from the next collection.</p>
+      <div class="row"><label>Show <select id="src-f"><option value="">all</option><option>CERCA</option><option>RSS</option><option>YOUTUBE</option><option>AVVISI</option></select></label></div>
+      <div class="scroll"><table class="tbl" id="src-table"></table></div></div>
+    <div class="card" id="r-run"></div>
+    <div class="card"><h3>Sources in the last run</h3><div class="scroll"><table class="tbl" id="r-src"></table></div></div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden><div class="modal-box card" id="modal-box"></div></div>
+
+<div id="nodata" hidden class="card warn">
+  <h2>No data yet</h2>
+  <p>The file <code>dashboard/data.js</code> is missing. This snapshot is missing its data file.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="basemap.js"></script>
+<script>window.SG_SNAPSHOT = true; window.SG_SNAPSHOT_DATE = "2026-12-02";</script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
